@@ -484,7 +484,7 @@ function openEditor(sub = null, date = localISO()) {
   draw();
 }
 
-// ---------- sign in ----------
+// ---------- sign in and sign up ----------
 
 function showSignIn() {
   revision++;
@@ -492,11 +492,17 @@ function showSignIn() {
   screen = null;
   localStorage.removeItem(CACHE_KEY);
   document.querySelectorAll('dialog').forEach(closeSheet);
+  drawSignIn();
+}
 
-  const email = h('input', { id: 'email', type: 'email', required: true, autocomplete: 'username' });
-  const password = h('input', { id: 'password', type: 'password', required: true, autocomplete: 'current-password' });
+/** The signed-out screen: signing in, or creating an account when `signUp` is true. */
+function drawSignIn({ signUp = false, address = '', message = '' } = {}) {
+  const email = h('input', { id: 'email', type: 'email', required: true, autocomplete: 'username', value: address });
+  const password = h('input', {
+    id: 'password', type: 'password', required: true, autocomplete: signUp ? 'new-password' : 'current-password',
+  });
   const error = h('p', { class: 'error', role: 'alert' });
-  const submit = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
+  const submit = h('button', { class: 'btn', type: 'submit' }, signUp ? 'Create account' : 'Sign in');
 
   app.replaceChildren(h('form', {
     class: 'sign-in',
@@ -504,19 +510,28 @@ function showSignIn() {
       e.preventDefault();
       submit.disabled = true;
       error.textContent = '';
-      const { error: failed } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: password.value });
+      const credentials = { email: email.value.trim(), password: password.value };
+      const { data, error: failed } = signUp
+        ? await sb.auth.signUp({ ...credentials, options: { emailRedirectTo: location.origin + location.pathname } })
+        : await sb.auth.signInWithPassword(credentials);
       submit.disabled = false;
       if (failed) error.textContent = failed.message;
-      else load();
+      else if (!signUp || data.session) load();
+      // Supabase reports an address that's already registered as a user with no identities, and sends no email.
+      else if (!data.user?.identities?.length) error.textContent = 'That email already has an account. Sign in instead.';
+      else drawSignIn({ address: credentials.email, message: `Open the link we sent to ${credentials.email}, then sign in.` });
     },
   },
   h('img', { src: 'icons/icon-192.png', alt: '', width: 72, height: 72 }),
   h('h1', {}, 'Subscriptions'),
-  h('p', { class: 'caption' }, 'Sign in with your Flash Cards account.'),
+  message && h('p', { class: 'caption', role: 'status' }, message),
   h('div', { class: 'fields' },
     h('div', { class: 'field' }, h('div', { class: 'field-line' }, h('label', { for: 'email' }, 'Email'), email)),
     h('div', { class: 'field' }, h('div', { class: 'field-line' }, h('label', { for: 'password' }, 'Password'), password))),
   submit,
+  h('button', {
+    class: 'btn btn-quiet', type: 'button', onclick: () => drawSignIn({ signUp: !signUp, address: email.value }),
+  }, signUp ? 'Back to sign in' : 'Sign up'),
   error));
 }
 

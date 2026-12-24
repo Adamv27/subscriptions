@@ -132,7 +132,19 @@ async function run() {
   await type('#email', 'test@example.com'); await type('#password', 'wrong');
   await click($('.sign-in .btn'));
   eq('wrong password', $('.error').textContent, 'Invalid login credentials');
+
+  // sign up
+  await click($('.sign-in .btn-quiet'));
+  eq('sign up keeps the email', [$('.sign-in .btn').textContent, $('#email').value, $('#password').autocomplete], ['Create account', 'test@example.com', 'new-password']);
   await type('#password', 'right');
+  await click($('.sign-in .btn'));
+  eq('email already has an account', $('.error').textContent, 'That email already has an account. Sign in instead.');
+  await type('#email', 'new@example.com');
+  await click($('.sign-in .btn'));
+  eq('asks to confirm the email', [$('.sign-in .caption').textContent, $('.sign-in .btn').textContent], ['Open the link we sent to new@example.com, then sign in.', 'Sign in']);
+  eq('email link comes back here', mock.signUpRedirect, location.origin + location.pathname);
+
+  await type('#email', 'test@example.com'); await type('#password', 'right');
   await click($('.sign-in .btn')); await wait();
   eq('signed in', Boolean($('.calendar')), true);
 }

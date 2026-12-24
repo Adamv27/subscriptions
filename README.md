@@ -16,8 +16,9 @@ Open http://localhost:5174. Any static file server works, but `file://` doesn't,
 2. **API access:** in the Supabase dashboard, add `subscriptions` to the project's exposed schemas (Data API settings). Keep the ones already there. Until then the app says `Invalid schema: subscriptions`.
 3. **Hosting:** in the GitHub repo, go to Settings → Pages and deploy from the `main` branch, root folder.
 4. **Phone:** open the site, then Share → Add to Home Screen (iPhone) or menu → Install app (Android).
+5. **Sign-up emails:** new accounts confirm their email address first. In the Supabase dashboard, add the site's address to Authentication → URL Configuration → Redirect URLs, or the link in the email opens the project's default site instead.
 
-There is no sign-up screen. Any account in the Supabase project works, including a Flash Cards one.
+Accounts are shared by every app in the Supabase project, so an existing one from another app works here too.
 
 ## How it counts
 
@@ -29,7 +30,7 @@ There is no sign-up screen. Any account in the Supabase project works, including
 
 | Path | What it is |
 |---|---|
-| `js/app.js` | Sign-in, calendar, list and editor |
+| `js/app.js` | Sign-in, sign-up, calendar, list and editor |
 | `js/schedule.js` | Payment dates and totals |
 | `js/format.js` | Money, dates and matching names to logos |
 | `js/brands.js` | Logos (from [Simple Icons](https://simpleicons.org)). Anything else gets a letter |

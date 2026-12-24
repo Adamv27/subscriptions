@@ -67,6 +67,10 @@
           mock.session = { user };
           return { error: null };
         },
+        signUp: async ({ email, options }) => {
+          mock.signUpRedirect = options.emailRedirectTo;
+          return { data: { user: { email, identities: email === user.email ? [] : [{}] }, session: null }, error: null };
+        },
         signOut: async ({ scope }) => { mock.signOutScope = scope; mock.session = null; return { error: null }; },
         onAuthStateChange: () => {},
       },

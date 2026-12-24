@@ -176,6 +176,8 @@ button.day:active { background: var(--fill); }
 .sign-in img { margin: 0 auto 16px; border-radius: 17px; }
 .sign-in h1 { font-size: 28px; font-weight: 700; letter-spacing: -.025em; }
 .sign-in .fields { margin: 26px 0 14px; }
+.sign-in .caption { overflow-wrap: anywhere; }
+.sign-in .btn-quiet { margin-top: 10px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] { animation: rise .26s cubic-bezier(.2, .8, .2, 1); }
