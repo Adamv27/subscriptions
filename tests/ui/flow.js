@@ -56,6 +56,24 @@ async function run() {
   await save();
   eq('saved', [mock.rows.at(-1).icon, mock.rows.at(-1).price_cents, $('.total').textContent, $$('dialog').length], ['hulu', 999, '$80.95', 0]);
 
+  // the on-screen keyboard: nothing opens it by itself, and it never hides the form
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '.sheet { animation: none !important }' }));
+  await click($('[aria-label="Add subscription"]'));
+  const sheet = $('dialog');
+  eq('opens at the top, no keyboard', [document.activeElement === sheet, sheet.scrollTop], [true, 0]);
+  const seen = (el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return top >= $('.sheet-head').getBoundingClientRect().bottom - 1 && bottom <= visualViewport.height + 1;
+  };
+  for (const id of ['#f-name', '#f-price', '#f-ends', '#f-name']) {
+    $(id).focus({ preventScroll: true });
+    setKeyboard(340); await wait();
+    eq(`keyboard leaves ${id} in view`, [seen($(id)), sheet.getBoundingClientRect().top >= 0, Math.round(sheet.getBoundingClientRect().bottom)], [true, true, innerHeight - 340]);
+    setKeyboard(0); await wait();
+  }
+  eq('sheet returns to the bottom', Math.round(sheet.getBoundingClientRect().bottom), innerHeight);
+  await click($('dialog .text-btn'));
+
   // no logo: a letter, and three on one day
   for (const name of ['Gym', '<b>Water</b>']) {
     await click($('[aria-label="Add subscription"]'));

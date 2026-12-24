@@ -1,5 +1,12 @@
-// Stands in for js/vendor/supabase.js and fixes the clock.
+// Stands in for js/vendor/supabase.js, fixes the clock, and fakes the on-screen keyboard.
 {
+  const viewport = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+  Object.defineProperty(window, 'visualViewport', { value: viewport });
+  window.setKeyboard = (height) => {
+    viewport.height = innerHeight - height;
+    viewport.dispatchEvent(new Event('resize'));
+  };
+
   const RealDate = Date;
   const NOW = new RealDate(2026, 11, 17, 9, 41).getTime();
   window.Date = class extends RealDate {

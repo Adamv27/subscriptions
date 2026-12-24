@@ -310,9 +310,25 @@ function openSheet(label, ...content) {
   dialog.addEventListener('close', () => dialog.remove()); // Escape or the phone's back button
   document.body.append(dialog);
   dialog.showModal();
-  dialog.focus(); // rather than the first button
+  dialog.focus({ preventScroll: true }); // rather than the first button
   return dialog;
 }
+
+// The on-screen keyboard covers the page without resizing it, so keep sheets inside the part
+// that's still visible, and the field being typed in within the sheet.
+const viewport = window.visualViewport;
+function fitSheets() {
+  if (viewport.scale > 1.01) return; // zoomed in, not a keyboard
+  const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+  const { style } = document.documentElement;
+  style.setProperty('--visible', `${viewport.height}px`);
+  style.setProperty('--keyboard', `${covered}px`);
+}
+viewport?.addEventListener('scroll', fitSheets);
+viewport?.addEventListener('resize', () => {
+  fitSheets();
+  document.querySelector('dialog :is(input, select):focus')?.scrollIntoView({ block: 'nearest' });
+});
 
 // The 'close' event can arrive late, and a lingering sheet would share field ids with the next one.
 function closeSheet(dialog) {
@@ -466,7 +482,6 @@ function openEditor(sub = null, date = localISO()) {
       error,
       sub && h('button', { class: 'btn btn-danger', type: 'button', onclick: remove }, 'Delete')));
   draw();
-  if (!sub) name.focus();
 }
 
 // ---------- sign in ----------
