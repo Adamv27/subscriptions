@@ -421,7 +421,7 @@ function openDay(date, due) {
     const timing = { duration: SHRINK_MS, fill: 'forwards' };
     const fade = dialog.animate({ opacity: [1, 1, 0], offset: [0, 0.6, 1] }, timing);
     if (!reducedMotion.matches) {
-      card.animate({ opacity: 0 }, { duration: 110, fill: 'forwards' });
+      card.animate({ opacity: 0 }, { duration: 80, fill: 'forwards' });
       morph(SHRINK_MS, shrink(growing ? spring(growing.currentTime ?? 0) : 1));
     }
     setTimeout(() => cell()?.classList.remove('open'), SHRINK_MS * 0.5);
@@ -459,8 +459,8 @@ function openDay(date, due) {
   if (reducedMotion.matches) {
     dialog.animate({ opacity: [0, 1] }, 150);
   } else {
-    pin.animate({ opacity: [0, 1] }, 90);
-    card.animate({ opacity: [0, 0, 1], offset: [0, 0.2, 1] }, 260);
+    pin.animate({ opacity: [0, 1] }, 70);
+    card.animate({ opacity: [0, 0, 1], offset: [0, 0.2, 1] }, 200);
     growing = morph(GROW_MS, spring);
     // Let go once settled, so a later resize can reshape it.
     growing.finished.then(() => {

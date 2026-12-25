@@ -217,7 +217,8 @@ button.day:active { background: var(--fill); }
 }
 
 /* backdrops fade in both motion settings */
-.sheet::backdrop, .day-popover::backdrop { animation: dim .24s; }
-.day-popover.closing::backdrop { animation: undim .24s forwards; }
+.sheet::backdrop { animation: dim .24s; }
+.day-popover::backdrop { animation: dim .18s; }
+.day-popover.closing::backdrop { animation: undim .18s forwards; }
 @keyframes dim { from { opacity: 0; } }
 @keyframes undim { to { opacity: 0; } }

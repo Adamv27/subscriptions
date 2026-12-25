@@ -62,14 +62,14 @@ export function bubblePath({ x, y, width, height, flip, pad }, grown) {
   ].join('');
 }
 
-export const GROW_MS = 560;
-export const SHRINK_MS = 240;
+export const GROW_MS = 420;
+export const SHRINK_MS = 180;
 
 /** How grown the bubble is `ms` after opening: a spring that settles with a slight overshoot. */
 export function spring(ms) {
   if (ms >= GROW_MS) return 1;
   const damping = 0.76;
-  const speed = 15;
+  const speed = 20;
   const t = ms / 1000;
   const swing = speed * Math.sqrt(1 - damping ** 2);
   return 1 - Math.exp(-damping * speed * t) * (Math.cos(swing * t) + ((damping * speed) / swing) * Math.sin(swing * t));
