@@ -13,6 +13,7 @@ const SHELL = [
   './js/bubble.js',
   './js/config.js',
   './js/format.js',
+  './js/image.js',
   './js/schedule.js',
   './js/vendor/supabase.js',
   './manifest.webmanifest',

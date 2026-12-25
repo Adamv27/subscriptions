@@ -95,6 +95,58 @@ async function run() {
     await save();
   }
   eq('letter tile', [mock.rows.at(-2).icon, mock.rows.at(-2).color], [null, '#30a46c']);
+
+  // an uploaded icon: cropped and shrunk, kept through an edit, and removable
+  const upload = async (file) => {
+    const picked = new DataTransfer();
+    picked.items.add(file);
+    $('dialog [type=file]').files = picked.files;
+    $('dialog [type=file]').dispatchEvent(new Event('change'));
+    await wait(200);
+  };
+  const imageButton = () => $$('dialog .identity .text-btn').at(-1);
+  const wide = Object.assign(document.createElement('canvas'), { width: 900, height: 300 });
+  const paint = wide.getContext('2d');
+  paint.fillStyle = '#f00'; paint.fillRect(0, 0, 900, 300);
+  paint.fillStyle = '#00f'; paint.fillRect(300, 0, 300, 300);
+  const picture = new File([await new Promise((r) => wide.toBlob(r))], 'gym.png', { type: 'image/png' });
+  const gym = () => mock.rows.find((r) => r.name === 'Gym');
+  const openGym = () => click($$('.list .row').find((r) => r.textContent.includes('Gym')));
+
+  await openGym();
+  await upload(new File(['nope'], 'broken.png', { type: 'image/png' }));
+  eq('a broken image is refused', [$('dialog .error').textContent, $('dialog [type=submit]').disabled, $('.preview').textContent],
+    ['That image can’t be used. Try a PNG or JPEG.', false, 'G']);
+  await upload(picture);
+  eq('image replaces the letter', [Boolean($('.preview img')), $('.swatches').hidden, imageButton().textContent, $('dialog .error').textContent], [true, true, 'Remove image', '']);
+  await save();
+  const shown = $$('.list .row').find((r) => r.textContent.includes('Gym')).querySelector('.tile img');
+  await shown.decode();
+  const dot = document.createElement('canvas').getContext('2d');
+  dot.drawImage(shown, 0, 0);
+  const [red, , blue] = dot.getImageData(4, 64, 1, 1).data;
+  eq('saved as the middle square', [shown.naturalWidth, shown.naturalHeight, red < 40, blue > 215], [128, 128, true, true]);
+  eq('fits the database check', /^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/.test(gym().custom_icon) && gym().custom_icon.length <= 100000, true);
+  eq('kept for offline', JSON.parse(localStorage.getItem('subscriptions:data')).subs.some((s) => s.custom_icon === gym().custom_icon), true);
+  const kept = gym().custom_icon;
+  gym().custom_icon = null;
+  window.dispatchEvent(new Event('online')); await wait();
+  gym().custom_icon = kept;
+  await openGym();
+  await save();
+  eq('editing an out-of-date copy keeps the image', [gym().custom_icon === kept, Boolean($('.list .tile img'))], [true, true]);
+  await openGym();
+  await type('#f-name', 'Hulu');
+  eq('image wins over a logo', [Boolean($('.preview img')), $('dialog .identity .text-btn').textContent], [true, 'Use the logo']);
+  await click($('dialog .identity .text-btn'));
+  eq('back to the logo', [Boolean($('.preview img')), Boolean($('.preview svg')), imageButton().hidden], [false, true, true]);
+  await click($('dialog .text-btn'));
+  await openGym();
+  await click(imageButton());
+  eq('removing it brings the letter back', [$('.preview').textContent, imageButton().textContent], ['G', 'Upload an icon']);
+  await save();
+  eq('removed', [gym().custom_icon, gym().color], [null, '#30a46c']);
+
   eq('names are text, not HTML', names().includes('<b>Water</b>'), true);
   eq('count for 3 in a day', day('Friday, December 18').querySelector('.count').textContent, '3');
   await click(day('Friday, December 18'));

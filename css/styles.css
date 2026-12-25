@@ -84,6 +84,7 @@ button.day:active { background: var(--fill); }
   border-radius: 27%; color: #fff; font-size: calc(var(--tile, 40px) * .5); font-weight: 700; line-height: 1;
 }
 .tile svg { width: 62%; height: 62%; }
+.tile img { width: 100%; height: 100%; border-radius: inherit; outline: 1px solid rgb(0 0 0 / .1); outline-offset: -1px; }
 .tile-light { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
 
 .stack { position: relative; --tile: 32px; width: 32px; height: 32px; }

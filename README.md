@@ -34,7 +34,8 @@ Accounts are shared by every app in the Supabase project, so an existing one fro
 | `js/bubble.js` | Shape and motion of the bubble that opens from a date |
 | `js/schedule.js` | Payment dates and totals |
 | `js/format.js` | Money, dates and matching names to logos |
-| `js/brands.js` | Logos (from [Simple Icons](https://simpleicons.org)). Anything else gets a letter |
+| `js/brands.js` | Logos (from [Simple Icons](https://simpleicons.org)). Anything else gets a letter, or an image you upload |
+| `js/image.js` | Shrinks an uploaded icon to a small square, which is saved in the subscription's row |
 | `js/config.js` | Supabase connection and currency |
 | `js/vendor/` | supabase-js, bundled so the app opens offline |
 | `sw.js` | Service worker. Add new files to its `SHELL` list |

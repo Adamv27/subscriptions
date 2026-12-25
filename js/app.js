@@ -9,12 +9,13 @@ import {
   brandBySlug, CYCLE_OPTIONS, cycleKey, cycleLabel, friendlyDate, longDate, matchBrand, money, monthDay, monthName,
   parsePrice, suggestBrands,
 } from './format.js';
+import { iconFromFile } from './image.js';
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { detectSessionInUrl: false },
 });
 const table = () => sb.schema(DB_SCHEMA).from('subscriptions');
-const COLUMNS = 'id,name,price_cents,interval_unit,interval_count,starts_on,ends_on,icon,color';
+const COLUMNS = 'id,name,price_cents,interval_unit,interval_count,starts_on,ends_on,icon,color,custom_icon';
 
 const app = document.getElementById('app');
 const COLORS = ['#3a3a3c', '#e5484d', '#f76b15', '#e2a300', '#30a46c', '#0c8ce9', '#5b5bd6', '#c2458f'];
@@ -70,10 +71,15 @@ const icon = (name, size = 22) => svg(ICONS[name].map((d) => [d]), {
   'stroke-linecap': 'round', 'stroke-linejoin': 'round',
 });
 
-/** The rounded square for a subscription: its logo, or its first letter. */
-function tile({ name, icon: slug, color }) {
-  const brand = slug && brandBySlug(slug);
+/** The rounded square for a subscription: its own image, its logo, or its first letter. */
+function tile({ name, icon: slug, color, custom_icon: image }) {
   const el = h('span', { class: 'tile', 'aria-hidden': 'true' });
+  if (image) {
+    el.style.background = '#fff';
+    el.append(h('img', { src: image, alt: '' }));
+    return el;
+  }
+  const brand = slug && brandBySlug(slug);
   el.style.background = brand ? brand.bg : color ?? COLORS[0];
   if (brand) {
     el.style.color = brand.fg;
@@ -94,7 +100,14 @@ function readCache() {
     return null;
   }
 }
-const writeCache = () => localStorage.setItem(CACHE_KEY, JSON.stringify({ user: state.user, subs: state.subs }));
+function writeCache() {
+  const write = (subs) => localStorage.setItem(CACHE_KEY, JSON.stringify({ user: state.user, subs }));
+  try {
+    write(state.subs);
+  } catch { // out of room, so leave out the images
+    write(state.subs.map((s) => ({ ...s, custom_icon: null })));
+  }
+}
 
 // ---------- data ----------
 
@@ -511,10 +524,25 @@ function openEditor(sub = null, date = localISO()) {
 
   let color = sub?.color ?? COLORS[0];
   let useLogo = sub ? Boolean(sub.icon) || !matchBrand(sub.name) : true;
-  const chosenIcon = () => (useLogo ? matchBrand(name.value)?.slug ?? null : null);
+  let image = sub?.custom_icon ?? null; // wins over the logo and the letter
+  const chosenIcon = () => (useLogo && !image ? matchBrand(name.value)?.slug ?? null : null);
 
   const preview = h('div', { class: 'preview' });
-  const logoToggle = h('button', { class: 'text-btn', type: 'button', onclick: () => { useLogo = !useLogo; draw(); } });
+  const logoToggle = h('button', {
+    class: 'text-btn',
+    type: 'button',
+    onclick: () => { useLogo = Boolean(image) || !useLogo; image = null; draw(); },
+  });
+  const picker = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Icon image', onchange: pickImage });
+  const imageButton = h('button', {
+    class: 'text-btn',
+    type: 'button',
+    onclick: () => {
+      if (!image) return picker.click();
+      image = null;
+      draw();
+    },
+  });
   const swatches = h('div', { class: 'swatches', role: 'group', 'aria-label': 'Color' }, COLORS.map((c) => {
     const el = h('button', { type: 'button', 'aria-label': c, 'data-color': c, onclick: () => { color = c; draw(); } });
     el.style.background = c;
@@ -524,20 +552,39 @@ function openEditor(sub = null, date = localISO()) {
 
   function draw() {
     const brand = matchBrand(name.value);
-    preview.replaceChildren(tile({ name: name.value, icon: chosenIcon(), color }));
+    preview.replaceChildren(tile({ name: name.value, icon: chosenIcon(), color, custom_icon: image }));
     logoToggle.hidden = !brand;
-    logoToggle.textContent = useLogo ? 'Use a letter instead' : 'Use the logo';
-    swatches.hidden = Boolean(chosenIcon()) || !name.value.trim();
+    logoToggle.textContent = chosenIcon() ? 'Use a letter instead' : 'Use the logo';
+    const isLetter = !image && !chosenIcon() && Boolean(name.value.trim());
+    swatches.hidden = !isLetter;
+    imageButton.hidden = !image && !isLetter;
+    imageButton.textContent = image ? 'Remove image' : 'Upload an icon';
     for (const el of swatches.children) el.setAttribute('aria-pressed', el.dataset.color === color);
 
     const offers = brand ? [] : suggestBrands(name.value);
     chips.hidden = !offers.length;
     chips.replaceChildren(...offers.map((b) => h('button', {
       class: 'chip', type: 'button',
-      onclick: () => { name.value = b.name; useLogo = true; draw(); price.focus(); },
+      onclick: () => { name.value = b.name; useLogo = true; image = null; draw(); price.focus(); },
     }, tile({ name: b.name, icon: b.slug }), b.name)));
   }
   name.addEventListener('input', draw);
+
+  async function pickImage() {
+    const [file] = picker.files;
+    if (!file) return;
+    error.textContent = '';
+    save.disabled = true;
+    try {
+      image = await iconFromFile(file);
+      draw();
+    } catch {
+      fail('That image can’t be used. Try a PNG or JPEG.');
+    } finally {
+      picker.value = ''; // so the same file can be picked again
+      save.disabled = false;
+    }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -552,6 +599,8 @@ function openEditor(sub = null, date = localISO()) {
       name: name.value.trim(), price_cents: cents, interval_unit: unit, interval_count: Number(count),
       starts_on: starts.value, ends_on: ends.value || null, icon: chosenIcon(), color,
     };
+    // Only when changed, so editing from a saved copy that lacks the image can't erase it.
+    if (image !== (sub?.custom_icon ?? null)) values.custom_icon = image;
     await run(sub
       ? () => change(table().update(values).eq('id', sub.id).select(COLUMNS).single(),
         (subs, saved) => subs.map((s) => (s.id === saved.id ? saved : s)))
@@ -590,7 +639,7 @@ function openEditor(sub = null, date = localISO()) {
         h('button', { class: 'text-btn', type: 'button', onclick: () => closeSheet(sheet) }, 'Cancel'),
         h('h2', {}, sub ? 'Edit' : 'New subscription'),
         save),
-      h('div', { class: 'identity' }, preview, logoToggle, swatches),
+      h('div', { class: 'identity' }, preview, logoToggle, swatches, imageButton, picker),
       h('div', { class: 'fields' }, field('Name', name)),
       chips,
       h('div', { class: 'fields' },
