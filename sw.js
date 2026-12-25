@@ -10,6 +10,7 @@ const SHELL = [
   './css/styles.css',
   './js/app.js',
   './js/brands.js',
+  './js/bubble.js',
   './js/config.js',
   './js/format.js',
   './js/schedule.js',

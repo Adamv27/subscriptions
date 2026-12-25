@@ -41,7 +41,20 @@ async function run() {
 
   // add from a day: brand is recognised, date is filled in
   await click(day('Friday, December 18'));
-  eq('one payment opens it', $('dialog #f-name').value, 'Spotify');
+  eq('a day shows its payments', [$('.day-head').textContent, $$('.day-list .row').map((r) => r.textContent), $('.pin').textContent],
+    ['December 18$12.99', ['Spotify$12.99'], '18']);
+  await click($('.pin')); await wait(400);
+  document.body.style.paddingBottom = '100vh';
+  window.scrollTo(0, 150);
+  await click(day('Friday, December 18'));
+  eq('opening a day keeps the page where it was', window.scrollY, 150);
+  await click($('.pin')); await wait(400);
+  window.scrollTo(0, 0);
+  document.body.style.paddingBottom = '';
+  eq('tapping the date closes it', [$$('dialog').length, $$('.day.open').length], [0, 0]);
+  await click(day('Friday, December 18'));
+  await click($('dialog .row')); await wait(400);
+  eq('a payment opens the editor', [$$('dialog').length, $('dialog #f-name').value], [1, 'Spotify']);
   await click($('dialog .text-btn'));
   await click(day('Saturday, December 19'));
   eq('empty day fills the date', $('#f-starts').value, '2026-12-19');
@@ -85,9 +98,9 @@ async function run() {
   eq('names are text, not HTML', names().includes('<b>Water</b>'), true);
   eq('count for 3 in a day', day('Friday, December 18').querySelector('.count').textContent, '3');
   await click(day('Friday, December 18'));
-  eq('day sheet', [$$('dialog .row').length, $('.day-total strong').textContent], [3, '$22.99']);
-  await click($('dialog .row'));
-  eq('day sheet opens the editor', [$$('dialog').length, $('dialog h2').textContent], [1, 'Edit']);
+  eq('day total', [$$('dialog .row').length, $('.day-head strong').textContent], [3, '$22.99']);
+  await click($('dialog .row')); await wait(400);
+  eq('one of several opens the editor', [$$('dialog').length, $('dialog h2').textContent], [1, 'Edit']);
   await click($('dialog .text-btn'));
 
   // edit: yearly, end date

@@ -167,8 +167,35 @@ button.day:active { background: var(--fill); }
 
 .account-email { margin-bottom: 18px; color: var(--muted); }
 .account-email strong { color: var(--ink); overflow-wrap: anywhere; }
-.day-total { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); display: flex; justify-content: space-between; }
-.day-total strong { color: var(--ink); }
+
+/* a day's payments, in a bubble that grows out of its date */
+
+.day > * { transition: opacity .12s; }
+.day.open > * { opacity: 0; } /* the bubble draws the date itself */
+
+.day-popover {
+  position: absolute; inset: auto; width: max-content; max-width: none; height: auto; max-height: none; margin: 0; padding: 0;
+  overflow: visible; border: 0; background: none; color: inherit; outline: 0;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / .08)) drop-shadow(0 10px 22px rgb(0 0 0 / .18));
+}
+.day-popover::backdrop { background: rgb(0 0 0 / .16); }
+.bubble { position: relative; background: #fff; } /* cut to shape by a clip-path */
+.day-card { display: flex; flex-direction: column; padding: 0 18px; }
+.day-head {
+  display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 54px; margin-bottom: 6px; border-bottom: 1px solid var(--line);
+}
+.day-head h2 { font-size: 17px; font-weight: 650; letter-spacing: -.015em; }
+.day-head strong { font-size: 19px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.day-list { min-height: 0; margin: 0 -18px; padding: 0 18px 8px; overflow-y: auto; overscroll-behavior: contain; }
+.day-list .row { --tile: 32px; min-height: 46px; padding: 6px 0; }
+.day-list .row:focus-visible { outline-offset: -2px; }
+.day-list .row-text strong { font-weight: 550; }
+.day-list .price { color: #55555a; font-weight: 450; }
+.pin {
+  position: absolute; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: var(--ink); color: #fff;
+  font-weight: 600; font-variant-numeric: tabular-nums;
+}
 
 /* sign in */
 
@@ -183,3 +210,9 @@ button.day:active { background: var(--fill); }
   .sheet[open] { animation: rise .26s cubic-bezier(.2, .8, .2, 1); }
   @keyframes rise { from { transform: translateY(40%); opacity: 0; } }
 }
+
+/* backdrops fade in both motion settings */
+.sheet::backdrop, .day-popover::backdrop { animation: dim .24s; }
+.day-popover.closing::backdrop { animation: undim .24s forwards; }
+@keyframes dim { from { opacity: 0; } }
+@keyframes undim { to { opacity: 0; } }
