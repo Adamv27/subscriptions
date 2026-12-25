@@ -24,6 +24,7 @@ const dateFormat = (options) => {
 };
 export const monthName = dateFormat({ month: 'long' });
 export const longDate = dateFormat({ weekday: 'long', month: 'long', day: 'numeric' });
+export const monthDay = dateFormat({ month: 'long', day: 'numeric' });
 const weekdayName = dateFormat({ weekday: 'long' });
 const shortDate = dateFormat({ month: 'short', day: 'numeric' });
 const shortDateYear = dateFormat({ month: 'short', day: 'numeric', year: 'numeric' });

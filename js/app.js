@@ -3,7 +3,10 @@ import {
   addMonths, daysInMonth, fromISO, localISO, monthPayments, nextPayment, sumCents, toISO, weekday,
 } from './schedule.js';
 import {
-  brandBySlug, CYCLE_OPTIONS, cycleKey, cycleLabel, friendlyDate, longDate, matchBrand, money, monthName,
+  COLLAR, GROW_MS, SHRINK_MS, bubblePath, keyframes, shrink, spring,
+} from './bubble.js';
+import {
+  brandBySlug, CYCLE_OPTIONS, cycleKey, cycleLabel, friendlyDate, longDate, matchBrand, money, monthDay, monthName,
   parsePrice, suggestBrands,
 } from './format.js';
 
@@ -17,6 +20,7 @@ const app = document.getElementById('app');
 const COLORS = ['#3a3a3c', '#e5484d', '#f76b15', '#e2a300', '#30a46c', '#0c8ce9', '#5b5bd6', '#c2458f'];
 const CACHE_KEY = 'subscriptions:data';
 const SORT_KEY = 'subscriptions:sort';
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = {
   user: null,     // { id, email }
@@ -233,6 +237,7 @@ function update() {
   screen.title.replaceChildren(monthName(first), h('span', {}, ` ${y}`));
   drawGrid(y, m, payments, today);
   drawList(isCurrent, first, payments, today);
+  dayPopover?.place(); // the calendar may have moved
 }
 
 function drawGrid(y, m, payments, today) {
@@ -251,8 +256,9 @@ function drawGrid(y, m, payments, today) {
       ? `${longDate(date)}: ${due.map((s) => `${s.name} ${money(s.price_cents)}`).join(', ')}`
       : `${longDate(date)}: add a subscription`;
     cells.push(h('button', {
-      class: `day${date === today ? ' today' : ''}`,
+      class: `day${date === today ? ' today' : ''}${date === dayPopover?.date ? ' open' : ''}`,
       type: 'button',
+      'data-date': date,
       'aria-label': label,
       'aria-current': date === today && 'date',
       onclick: () => openDay(date, due),
@@ -336,20 +342,133 @@ function closeSheet(dialog) {
   dialog.remove();
 }
 
+// ---------- a day's payments ----------
+
+let dayPopover = null; // { date, place } while one is open
+const BUBBLE_PAD = 24; // spare room around the bubble for the spring to overshoot into
+
+/** Shows what's due on a day in a bubble that grows out of its date. A day with nothing due starts a new one. */
 function openDay(date, due) {
   if (!due.length) return openEditor(null, date);
-  if (due.length === 1) return openEditor(due[0]);
-  const today = localISO();
-  const sheet = openSheet(longDate(date),
-    h('div', { class: 'sheet-head' },
-      h('h2', {}, longDate(date)),
-      h('button', { class: 'text-btn strong', type: 'button', onclick: () => closeSheet(sheet) }, 'Done')),
-    h('div', { class: 'list' }, due.map((sub) => {
-      const el = row({ sub, date }, today);
-      el.addEventListener('click', () => closeSheet(sheet));
-      return el;
-    })),
-    h('p', { class: 'day-total' }, 'Total ', h('strong', {}, money(due.reduce((n, s) => n + s.price_cents, 0)))));
+
+  const card = h('div', { class: 'day-card' },
+    h('div', { class: 'day-head' },
+      h('h2', {}, monthDay(date)),
+      h('strong', {}, money(due.reduce((n, s) => n + s.price_cents, 0)))),
+    h('div', { class: 'day-list' }, due.map((sub) => h('button', {
+      class: 'row',
+      type: 'button',
+      onclick: () => {
+        if (closing) return;
+        openEditor(sub);
+        shut(false);
+      },
+    },
+    tile(sub),
+    h('span', { class: 'row-text' }, h('strong', {}, sub.name)),
+    h('span', { class: 'price' }, money(sub.price_cents))))));
+  const pin = h('button', { class: 'pin', type: 'button', 'aria-label': 'Close', onclick: () => shut() }, fromISO(date).d);
+  const bubble = h('div', { class: 'bubble' }, card, pin);
+  const dialog = h('dialog', { class: 'day-popover', 'aria-label': longDate(date), tabindex: -1 }, bubble);
+  const cell = () => screen?.grid.querySelector(`[data-date="${date}"]`);
+
+  let shape;
+  let growing = null;
+  let closing = false;
+
+  function place() {
+    const day = cell()?.getBoundingClientRect();
+    if (!day) return dialog.close();
+    const grid = screen.grid.getBoundingClientRect();
+    const middle = day.left + day.width / 2;
+    // The card's sides line up with the collar around a date in the first or last column.
+    const inset = day.width / 2 - COLLAR;
+    const width = grid.width - 2 * inset;
+
+    card.style.width = `${width}px`;
+    card.style.maxHeight = '';
+    const above = day.top - 12;
+    const below = window.innerHeight - day.bottom - 12;
+    const flip = card.offsetHeight > above && below > above;
+    card.style.maxHeight = `${Math.max(160, flip ? below : above)}px`;
+
+    const height = card.offsetHeight;
+    shape = { x: middle - grid.left - inset, y: height + day.height / 2, width, height, flip, pad: BUBBLE_PAD };
+    const tail = day.height / 2 + COLLAR;
+    const pinY = flip ? COLLAR : shape.y;
+    bubble.style.padding = `${BUBBLE_PAD + (flip ? tail : 0)}px ${BUBBLE_PAD}px ${BUBBLE_PAD + (flip ? 0 : tail)}px`;
+    bubble.style.clipPath = `path("${bubblePath(shape, 1)}")`;
+    pin.style.left = `${shape.x + BUBBLE_PAD}px`;
+    pin.style.top = `${pinY + BUBBLE_PAD}px`;
+    card.style.transformOrigin = `${shape.x}px ${flip ? pinY - tail : pinY}px`;
+    dialog.style.left = `${grid.left + inset - BUBBLE_PAD + window.scrollX}px`;
+    dialog.style.top = `${(flip ? day.top + day.height / 2 - COLLAR : day.top - height) - BUBBLE_PAD + window.scrollY}px`;
+  }
+
+  function morph(duration, progress) {
+    const timing = { duration, fill: 'forwards' };
+    const small = (2 * COLLAR) / shape.width; // scaled with the outline, so its edges never cut into the text
+    card.animate(keyframes(duration, progress, (g) => ({ transform: `scale(${small + (1 - small) * g})` })), timing);
+    return bubble.animate(
+      keyframes(duration, progress, (g) => ({ clipPath: `path("${bubblePath(shape, g)}")` })), timing);
+  }
+
+  /** Shrinks back into the date. Focus returns there too, unless something else has opened. */
+  async function shut(refocus = true) {
+    if (closing) return;
+    closing = true;
+    dialog.classList.add('closing');
+    const timing = { duration: SHRINK_MS, fill: 'forwards' };
+    const fade = dialog.animate({ opacity: [1, 1, 0], offset: [0, 0.6, 1] }, timing);
+    if (!reducedMotion.matches) {
+      card.animate({ opacity: 0 }, { duration: 110, fill: 'forwards' });
+      morph(SHRINK_MS, shrink(growing ? spring(growing.currentTime ?? 0) : 1));
+    }
+    setTimeout(() => cell()?.classList.remove('open'), SHRINK_MS * 0.5);
+    await fade.finished;
+    if (refocus) {
+      dialog.close();
+      cell()?.focus({ preventScroll: true }); // the calendar may have been redrawn since
+    }
+    gone();
+  }
+
+  function gone() {
+    dialog.remove();
+    window.removeEventListener('resize', place);
+    if (dayPopover?.place !== place) return;
+    dayPopover = null;
+    cell()?.classList.remove('open');
+  }
+
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) shut(); });
+  dialog.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); // Escape or the phone's back button
+  dialog.addEventListener('close', gone);
+  window.addEventListener('resize', place);
+
+  // showModal scrolls to what it focuses, and the dialog isn't in place yet, so hold the page still.
+  const { scrollX, scrollY } = window;
+  dialog.style.top = `${scrollY}px`;
+  document.body.append(dialog);
+  dialog.showModal();
+  dialog.focus({ preventScroll: true });
+  if (window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
+  dayPopover = { date, place };
+  cell().classList.add('open');
+  place();
+  if (reducedMotion.matches) {
+    dialog.animate({ opacity: [0, 1] }, 150);
+  } else {
+    pin.animate({ opacity: [0, 1] }, 90);
+    card.animate({ opacity: [0, 0, 1], offset: [0, 0.2, 1] }, 260);
+    growing = morph(GROW_MS, spring);
+    // Let go once settled, so a later resize can reshape it.
+    growing.finished.then(() => {
+      if (closing) return;
+      growing = null;
+      for (const el of [bubble, card]) el.getAnimations().forEach((a) => a.cancel());
+    });
+  }
 }
 
 function openAccount() {

@@ -31,6 +31,7 @@ Accounts are shared by every app in the Supabase project, so an existing one fro
 | Path | What it is |
 |---|---|
 | `js/app.js` | Sign-in, sign-up, calendar, list and editor |
+| `js/bubble.js` | Shape and motion of the bubble that opens from a date |
 | `js/schedule.js` | Payment dates and totals |
 | `js/format.js` | Money, dates and matching names to logos |
 | `js/brands.js` | Logos (from [Simple Icons](https://simpleicons.org)). Anything else gets a letter |
