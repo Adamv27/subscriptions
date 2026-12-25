@@ -148,14 +148,19 @@ button.day:active { background: var(--fill); }
 .swatches button { width: 28px; height: 28px; border-radius: 50%; }
 .swatches [aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
 
-.fields { margin-bottom: 14px; padding: 0 16px; border-radius: 16px; background: var(--fill); }
+.fields { margin-bottom: 14px; padding: 0 16px; border-radius: 16px; background: var(--fill); overflow: clip; isolation: isolate; }
+.field { position: relative; }
+.field::before { /* tints the row being edited, in place of an outline */
+  content: ""; position: absolute; z-index: -1; inset: 0 -16px; background: #e7e7eb; opacity: 0; transition: opacity .15s;
+}
+.field:focus-within::before { opacity: 1; }
 .field + .field { border-top: 1px solid var(--line); }
 .field-line input, .field-line select { scroll-margin: 70px 0 16px; } /* clear of the sticky header */
 .field-line { display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .field-line label { flex: none; font-weight: 550; }
 .field-line input, .field-line select {
   flex: 1; min-width: 0; height: 52px; border: 0; background: none; text-align: right;
-  text-align-last: right; appearance: none; -webkit-appearance: none; outline-offset: -4px;
+  text-align-last: right; appearance: none; -webkit-appearance: none; outline: 0;
 }
 .field-line input::-webkit-date-and-time-value { text-align: right; }
 .field-line input[type="date"] { flex: 0 1 auto; margin-left: auto; }
